@@ -14,6 +14,16 @@ header {
 	defer
 }
 
+# Vite build output: files under /build/assets/ carry a content hash in their name, so they
+# never change; let browsers and Cloudflare cache them for a year (Lighthouse "cache-insight").
+# The `file` matcher limits this to files that exist, so a 404 for an asset of a not-yet-rolled-out
+# build is never cached as immutable. public/build/manifest.json (not hashed) stays uncached.
+@viteAssets {
+	path /build/assets/*
+	file
+}
+header @viteAssets Cache-Control "public, max-age=31536000, immutable"
+
 # Inbound WhatsApp media is sender-controlled content on the public disk. It is served
 # only by the app's authenticated download route (whatsapp-media-download), never as a
 # static file under /storage: answer 404 here, before php_server can serve the symlinked

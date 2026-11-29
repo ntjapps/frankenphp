@@ -19,7 +19,7 @@ cleanup() { docker rm -f "$NAME" >/dev/null 2>&1; rm -rf "$WORK"; }
 trap cleanup EXIT
 
 PUB="$WORK/app/public"
-mkdir -p "$PUB/.well-known" "$PUB/.git" "$PUB/vendor/horizon" "$PUB/build" "$PUB/real/dir" \
+mkdir -p "$PUB/.well-known" "$PUB/.git" "$PUB/vendor/horizon" "$PUB/build/assets" "$PUB/real/dir" \
          "$WORK/app/storage/app/public/sub"
 echo '<?php echo "index-ok:" . strlen(file_get_contents("php://input"));' > "$PUB/index.php"
 echo '<?php echo "worker-ok";' > "$PUB/frankenphp-worker.php"
@@ -39,6 +39,7 @@ echo 'secret'                  > "$PUB/.well-known/.hidden"
 echo '{}'                      > "$PUB/composer.json"
 echo 'dump'                    > "$PUB/db.sql"
 echo 'console.log(1)'          > "$PUB/build/app.js"
+echo 'console.log(3)'          > "$PUB/build/assets/app-Abc123.js"
 echo 'console.log(2)'          > "$PUB/vendor/horizon/app.js"
 echo 'x'                       > "$PUB/robots.txt"
 ln -s /app/storage/app/public "$PUB/storage"
@@ -105,6 +106,13 @@ check 200 /storage/photo.txt
 check 200 /robots.txt
 if curl -sI "http://127.0.0.1:$PORT/.env" | grep -qi '^x-content-type-options: nosniff'; then
   echo 'PASS 404 responses carry security headers'; else echo 'FAIL 404 without security headers'; FAILS=$((FAILS + 1)); fi
+cc() { curl -sI "http://127.0.0.1:$PORT$1" | tr -d '\r' | grep -i '^cache-control:' | cut -d' ' -f2-; }
+[ "$(cc /build/assets/app-Abc123.js)" = "public, max-age=31536000, immutable" ] \
+  && echo 'PASS hashed Vite asset cached immutable' || { echo "FAIL asset cache-control: $(cc /build/assets/app-Abc123.js)"; FAILS=$((FAILS + 1)); }
+cc /build/assets/missing-Zzz.js | grep -qi immutable \
+  && { echo 'FAIL missing asset cached immutable'; FAILS=$((FAILS + 1)); } || echo 'PASS missing asset not cached immutable'
+cc /build/app.js | grep -qi immutable \
+  && { echo 'FAIL non-asset build file cached immutable'; FAILS=$((FAILS + 1)); } || echo 'PASS non-asset build file not immutable'
 body="$(curl -s "http://127.0.0.1:$PORT/index.php")"
 [ "$body" = "index-ok:0" ] && echo "PASS index.php body executed" || { echo "FAIL index.php body: $body"; FAILS=$((FAILS + 1)); }
 check 200 /unknown-path-served-by-worker-fallback
