@@ -9,23 +9,23 @@
 #   "You MUST recompile PHP with a larger value of FD_SETSIZE."
 # FD_SETSIZE is a compile-time constant baked into PHP's C source. The prebuilt
 # dunglas/frankenphp image inherits FD_SETSIZE=1024 from the system headers of
-# the official php:8.5-zts-bookworm base image. This stage recompiles PHP from
+# the official php:8.6-zts-trixie base image. This stage recompiles PHP from
 # source with -DFD_SETSIZE=8192 and rebuilds the frankenphp binary against it.
 # =============================================================================
 # Base images are pinned by digest (multi-arch index digests; `docker buildx imagetools inspect <image>`, copy the top-level
 # "Digest:"). Dependabot (docker, target dev) opens PRs when they move. Keep builder, runtime and PHP_VERSION in step.
-FROM dunglas/frankenphp:1-builder-php8.5@sha256:4f48bda9191c190121dc938c81981a44b9047db02917140533752aea8759cb58 AS php-recompile
+FROM dunglas/frankenphp:1-builder-php8.6@sha256:087b5903869773b88e4d6f23bfbddb4d103162a064056a97f6987446ac7f9863 AS php-recompile
 
 # PHP version must match the prebuilt binary in the base image exactly.
 # Update this ARG when bumping the base image tag.
-ARG PHP_VERSION=8.5.13
-ARG PHP_SHA256="607602acaf0c3061818e9916ec44a058e8b3d43959a83862b9cd3ec7bf5b785f"
+ARG PHP_VERSION=8.6.0
+ARG PHP_SHA256="5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087"
 
 # FD_SETSIZE value. 8192 is large enough for high-concurrency FrankenPHP worker
 # deployments while staying well within kernel ulimit defaults.
 ARG FD_SETSIZE=8192
 
-# Override the PHP_CFLAGS/PHP_CPPFLAGS set by the php:8.5-zts-bookworm base.
+# Override the PHP_CFLAGS/PHP_CPPFLAGS set by the php:8.6-zts-trixie base.
 # -DFD_SETSIZE must appear before sys/select.h is transitively included, which
 # CFLAGS guarantees (the preprocessor sees it on the command line first).
 ENV PHP_CFLAGS="-DFD_SETSIZE=${FD_SETSIZE} -fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64"
@@ -61,7 +61,8 @@ RUN set -eux; \
     rm /usr/src/php.tar.xz
 
 # Compile PHP with FD_SETSIZE override.
-# configure flags mirror php:8.5-zts-bookworm exactly so the resulting
+# configure flags mirror docker-library php 8.6/trixie/cli exactly (8.6 dropped --with-pic, --enable-mbstring and
+# --with-pear upstream; mbstring is installed as a shared extension below) so the resulting
 # libphp.so is ABI-compatible with the extension ecosystem.
 RUN set -eux; \
     cd /usr/src/php; \
@@ -81,8 +82,6 @@ RUN set -eux; \
         --with-config-file-scan-dir="/usr/local/etc/php/conf.d" \
         --enable-option-checking=fatal \
         --with-mhash \
-        --with-pic \
-        --enable-mbstring \
         --enable-mysqlnd \
         --with-password-argon2 \
         --with-sodium=shared \
@@ -95,7 +94,6 @@ RUN set -eux; \
         --with-zlib \
         --enable-phpdbg \
         --enable-phpdbg-readline \
-        --with-pear \
         --with-libdir="lib/$debMultiarch" \
         --enable-embed \
         --enable-zts \
@@ -125,7 +123,7 @@ FROM php-recompile AS frankenphp-build
 # Re-declare ARG so it is visible inside this stage's RUN commands.
 ARG FD_SETSIZE=8192
 
-COPY --from=caddy:builder@sha256:6350162b3889ca32600b3c699c61572fa0eb3ad6b2a51874f19b158a7df77511 /usr/bin/xcaddy /usr/bin/xcaddy
+COPY --from=caddy:builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 /usr/bin/xcaddy /usr/bin/xcaddy
 
 # GOTOOLCHAIN=auto: the builder image's Go can lag behind what the (version-pinned, bump deliberately)
 # modules require (mercure/caddy needs go >= 1.27 since v1.0.2), so let Go fetch it.
@@ -139,7 +137,7 @@ RUN set -eux; \
         --output /usr/local/bin/frankenphp \
         --with github.com/dunglas/frankenphp=/go/src/app/ \
         --with github.com/dunglas/frankenphp/caddy=/go/src/app/caddy/ \
-        --with github.com/dunglas/mercure/caddy@v1.1.6 \
+        --with github.com/dunglas/mercure/caddy@v1.1.7 \
         --with github.com/dunglas/vulcain/caddy@v1.4.6 \
         --with github.com/dunglas/caddy-cbrotli@v1.0.1; \
     setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp; \
@@ -149,11 +147,11 @@ RUN set -eux; \
 # Stage 3: Runtime image — standard dunglas/frankenphp with the patched binary
 #           and libphp.so replaced. PHP extensions are installed as before.
 # =============================================================================
-FROM dunglas/frankenphp:1-php8.5@sha256:17ff6554ba6de527d17aa5ec37e2a3bc3b182d7dbea9362f9a02eb5b4a1c4b95
+FROM dunglas/frankenphp:1-php8.6@sha256:36b5ff13ee2be31da01b095c2bdcd348040aed1b638148f4ca1ca97ff1ab927b
 
 # Replace the prebuilt frankenphp binary and libphp.so with the
 # FD_SETSIZE=8192 variants built in the stages above.
-# libphp.so may be versioned (e.g. libphp8.5.so) or unversioned; copy both
+# libphp.so may be versioned (e.g. libphp8.6.so) or unversioned; copy both
 # the shared object and any symlinks so ldconfig can resolve them.
 COPY --from=frankenphp-build /usr/local/bin/frankenphp /usr/local/bin/frankenphp
 COPY --from=frankenphp-build /usr/local/lib/libphp.so /usr/local/lib/libphp.so
@@ -178,7 +176,9 @@ RUN set -eux; \
       'done' > /usr/local/bin/install-php-extensions; \
     chmod 755 /usr/local/bin/install-php-extensions
 
-# Install PHP Extensions (unchanged from original)
+# Install PHP Extensions
+# redis is pinned to 6.4.0RC2: phpredis 6.3.0 (latest stable as of 2026-12-02) does not compile on PHP 8.6.
+# Switch back to plain `redis` once a stable 6.4.0 is on PECL.
 RUN install-php-extensions \
     bcmath \
     core \
@@ -211,7 +211,7 @@ RUN install-php-extensions \
     phar \
     posix \
     random \
-    redis \
+    redis-6.4.0RC2 \
     reflection \
     session \
     simplexml \
