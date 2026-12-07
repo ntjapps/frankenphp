@@ -14,7 +14,7 @@
 # =============================================================================
 # Base images are pinned by digest (multi-arch index digests; `docker buildx imagetools inspect <image>`, copy the top-level
 # "Digest:"). Dependabot (docker, target dev) opens PRs when they move. Keep builder, runtime and PHP_VERSION in step.
-FROM dunglas/frankenphp:1-builder-php8.6@sha256:087b5903869773b88e4d6f23bfbddb4d103162a064056a97f6987446ac7f9863 AS php-recompile
+FROM dunglas/frankenphp:1-builder-php8.6@sha256:8962b5bae7a931b384138b2e39411e2ad45685087affc778ec37f0781e9d36e2 AS php-recompile
 
 # PHP version must match the prebuilt binary in the base image exactly.
 # Update this ARG when bumping the base image tag.
@@ -147,7 +147,7 @@ RUN set -eux; \
 # Stage 3: Runtime image — standard dunglas/frankenphp with the patched binary
 #           and libphp.so replaced. PHP extensions are installed as before.
 # =============================================================================
-FROM dunglas/frankenphp:1-php8.6@sha256:36b5ff13ee2be31da01b095c2bdcd348040aed1b638148f4ca1ca97ff1ab927b
+FROM dunglas/frankenphp:1-php8.6@sha256:73beb7cdadacdd8bfd1872de5c73ae8c7511a75fd07d98127ec1ac1a4560e9fe
 
 # Replace the prebuilt frankenphp binary and libphp.so with the
 # FD_SETSIZE=8192 variants built in the stages above.
