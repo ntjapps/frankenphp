@@ -14,7 +14,7 @@
 # =============================================================================
 # Base images are pinned by digest (multi-arch index digests; `docker buildx imagetools inspect <image>`, copy the top-level
 # "Digest:"). Dependabot (docker, target dev) opens PRs when they move. Keep builder, runtime and PHP_VERSION in step.
-FROM dunglas/frankenphp:1-builder-php8.6@sha256:087b5903869773b88e4d6f23bfbddb4d103162a064056a97f6987446ac7f9863 AS php-recompile
+FROM dunglas/frankenphp:1-builder-php8.6@sha256:8d7698d565d625eba0a8203f02018cad72b9b16ae15f83290cd6dbefc6829f4f AS php-recompile
 
 # PHP version must match the prebuilt binary in the base image exactly.
 # Update this ARG when bumping the base image tag.
@@ -123,7 +123,7 @@ FROM php-recompile AS frankenphp-build
 # Re-declare ARG so it is visible inside this stage's RUN commands.
 ARG FD_SETSIZE=8192
 
-COPY --from=caddy:builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 /usr/bin/xcaddy /usr/bin/xcaddy
+COPY --from=caddy:builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb /usr/bin/xcaddy /usr/bin/xcaddy
 
 # GOTOOLCHAIN=auto: the builder image's Go can lag behind what the (version-pinned, bump deliberately)
 # modules require (mercure/caddy needs go >= 1.27 since v1.0.2), so let Go fetch it.
@@ -147,7 +147,7 @@ RUN set -eux; \
 # Stage 3: Runtime image — standard dunglas/frankenphp with the patched binary
 #           and libphp.so replaced. PHP extensions are installed as before.
 # =============================================================================
-FROM dunglas/frankenphp:1-php8.6@sha256:36b5ff13ee2be31da01b095c2bdcd348040aed1b638148f4ca1ca97ff1ab927b
+FROM dunglas/frankenphp:1-php8.6@sha256:daa6a68f8d59f5d09a1d0ea981e8193c6a9edb8ea81b3071d2b9915fb1b1ba69
 
 # Replace the prebuilt frankenphp binary and libphp.so with the
 # FD_SETSIZE=8192 variants built in the stages above.
