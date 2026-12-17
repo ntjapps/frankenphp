@@ -176,6 +176,23 @@ RUN set -eux; \
       'done' > /usr/local/bin/install-php-extensions; \
     chmod 755 /usr/local/bin/install-php-extensions
 
+# Install PEAR (pear + pecl) ourselves instead of letting install-php-extensions fetch it.
+# The PHP 8.6 image ships without PEAR, so install-php-extensions downloads
+# https://pear.php.net/install-pear-nozlib.phar on every build; on 2026-12-17 that URL answered 200 with an
+# empty body and the build died with "pecl: not found". The same installer (PEAR 1.10.26) is taken from the
+# official pear/pearweb_phars repository at a fixed commit and verified by checksum (ADD --checksum), so the
+# build neither depends on pear.php.net nor runs an unverified download. The php flags are the ones
+# install-php-extensions uses. Bump commit + checksum together when PEAR releases.
+ADD --checksum=sha256:a71349da29f1a6e3f0792695b167e582375a93c70c0e9d35e7c4675697c5f039 \
+    https://raw.githubusercontent.com/pear/pearweb_phars/72aa5f771f56aaf826641b21159453f993e44450/install-pear-nozlib.phar \
+    /tmp/install-pear-nozlib.phar
+RUN set -eux; \
+    prefix="$(php-config --prefix)"; \
+    php -n -dshort_open_tag=0 -dopen_basedir= -derror_reporting=1803 -dmemory_limit=-1 \
+        /tmp/install-pear-nozlib.phar -d "$prefix/lib/php" -b "$prefix/bin"; \
+    rm -f /tmp/install-pear-nozlib.phar; \
+    pecl version
+
 # Install PHP Extensions
 # redis is pinned to 6.4.0RC2: phpredis 6.3.0 (latest stable as of 2026-12-02) does not compile on PHP 8.6.
 # Switch back to plain `redis` once a stable 6.4.0 is on PECL.
