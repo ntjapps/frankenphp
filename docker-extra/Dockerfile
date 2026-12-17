@@ -77,9 +77,12 @@ RUN set -eux; \
     rm -f oic.zip sdk.zip
 
 # Install OCI8
+# pdo_oci is built from a pinned upstream commit: the PECL release (1.2.0) does not compile on PHP 8.6
+# (EMPTY_SWITCH_DEFAULT_CASE), the fix is on master only (php/pecl-database-pdo_oci#48, release request #50).
+# Switch back to plain `pdo_oci` once a release newer than 1.2.0 is on PECL.
 RUN LD_LIBRARY_PATH=/usr/oracle/instantclient:$LD_LIBRARY_PATH install-php-extensions \
     oci8 \
-    pdo_oci \
+    php/pecl-database-pdo_oci@950e4238e8c9bb0cc88aa4f4bd2d4813e4ef22ce \
     && \
     php -v && \
     php -m
