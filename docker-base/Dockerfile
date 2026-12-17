@@ -137,7 +137,7 @@ RUN set -eux; \
         --output /usr/local/bin/frankenphp \
         --with github.com/dunglas/frankenphp=/go/src/app/ \
         --with github.com/dunglas/frankenphp/caddy=/go/src/app/caddy/ \
-        --with github.com/dunglas/mercure/caddy@v1.1.7 \
+        --with github.com/dunglas/mercure/caddy@v1.1.9 \
         --with github.com/dunglas/vulcain/caddy@v1.4.6 \
         --with github.com/dunglas/caddy-cbrotli@v1.0.1; \
     setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp; \
