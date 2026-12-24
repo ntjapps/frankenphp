@@ -14,7 +14,7 @@
 # =============================================================================
 # Base images are pinned by digest (multi-arch index digests; `docker buildx imagetools inspect <image>`, copy the top-level
 # "Digest:"). Dependabot (docker, target dev) opens PRs when they move. Keep builder, runtime and PHP_VERSION in step.
-FROM dunglas/frankenphp:1-builder-php8.6@sha256:ecdb3caec3e16b1c37b1ee15876607993d63b7b33ca6f9f970d1055ad4a32f5e AS php-recompile
+FROM dunglas/frankenphp:1-builder-php8.6@sha256:f55b4593e0ed0e79e8055657442fd4164c76deb24d02555ec58f26c9a31de1b4 AS php-recompile
 
 # PHP version must match the prebuilt binary in the base image exactly.
 # Update this ARG when bumping the base image tag.
@@ -137,7 +137,7 @@ RUN set -eux; \
         --output /usr/local/bin/frankenphp \
         --with github.com/dunglas/frankenphp=/go/src/app/ \
         --with github.com/dunglas/frankenphp/caddy=/go/src/app/caddy/ \
-        --with github.com/dunglas/mercure/caddy@v1.1.9 \
+        --with github.com/dunglas/mercure/caddy@v1.1.10 \
         --with github.com/dunglas/vulcain/caddy@v1.4.6 \
         --with github.com/dunglas/caddy-cbrotli@v1.0.1; \
     setcap cap_net_bind_service=+ep /usr/local/bin/frankenphp; \
@@ -147,7 +147,7 @@ RUN set -eux; \
 # Stage 3: Runtime image — standard dunglas/frankenphp with the patched binary
 #           and libphp.so replaced. PHP extensions are installed as before.
 # =============================================================================
-FROM dunglas/frankenphp:1-php8.6@sha256:5fd550203a558a149774bc2c7e11cb5335b8f0f0942d331d13cddcadb1c978ad
+FROM dunglas/frankenphp:1-php8.6@sha256:34a37bfc4191e800c03000e038e0ecd13e24f54a89596ad0289e504fb2fd5d6c
 
 # Replace the prebuilt frankenphp binary and libphp.so with the
 # FD_SETSIZE=8192 variants built in the stages above.
@@ -194,8 +194,7 @@ RUN set -eux; \
     pecl version
 
 # Install PHP Extensions
-# redis is pinned to 6.4.0RC2: phpredis 6.3.0 (latest stable as of 2026-12-02) does not compile on PHP 8.6.
-# Switch back to plain `redis` once a stable 6.4.0 is on PECL.
+# redis is pinned to 6.4.0, the first stable phpredis that compiles on PHP 8.6.
 RUN install-php-extensions \
     bcmath \
     core \
@@ -228,7 +227,7 @@ RUN install-php-extensions \
     phar \
     posix \
     random \
-    redis-6.4.0RC2 \
+    redis-6.4.0 \
     reflection \
     session \
     simplexml \
